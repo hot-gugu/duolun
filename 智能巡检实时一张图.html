@@ -316,9 +316,9 @@ $('#scene').append(alarmCameraPopup);
 const alarmCameraVideo=alarmCameraPopup.querySelector('video');
 const alarmCameraStatus=alarmCameraPopup.querySelector('.alarm-camera-popup__status');
 alarmCameraPopup.querySelector('.alarm-camera-popup__close').onclick=()=>{alarmCameraPopup.hidden=true;alarmCameraVideo.pause()};
-function showAlarmCameraLinkage(a=alarms[0]){
+function showAlarmCameraLinkage(a=alarms[0],linkedCamera=null){
  clearTimeout(alarmCameraTimer);
- const camera=a.id==='OGI-03'?'OGI气云03':'OGI气云01';
+ const camera=linkedCamera?.name||(a.id==='OGI-03'?'OGI气云03':'OGI气云01');
  alarmCameraPopup.querySelector('.alarm-camera-popup__head span').textContent=camera+' · 报警视频联动';
  let saved=null;try{saved=JSON.parse(localStorage.getItem('duolun-platform-v1'))}catch{}
  const record=(saved?.alarms||[]).find(item=>item.id===a.id)||a;
@@ -330,11 +330,12 @@ function showAlarmCameraLinkage(a=alarms[0]){
  alarmCameraPopup.querySelector('.alarm-camera-popup__foot').textContent=part+' · '+object;
  alarmCameraPopup.setAttribute('aria-label','报警联动摄像头播放窗口');
  alarmCameraPopup.querySelector('.alarm-camera-popup__manual').href='多伦智能巡检平台.html#gas';
- configureCameraModes(a.id==='OGI-03'?'OGI-03':'OGI-01');
+ configureCameraModes(linkedCamera?.id||(a.id==='OGI-03'?'OGI-03':'OGI-01'),!linkedCamera);
 }
-let playbackCameraId='';
-function configureCameraModes(id){
+let playbackCameraId='',allowSharedCameraSource=true;
+function configureCameraModes(id,allowSharedSource=true){
  playbackCameraId=id;
+ allowSharedCameraSource=allowSharedSource;
  alarmCameraPopup.querySelector('.alarm-camera-popup__manual').hidden=!id.startsWith('OGI');
  alarmCameraPopup.querySelector('.alarm-camera-popup__modes').hidden=!id.startsWith('OGI');
  selectCameraMode('visible');
@@ -343,7 +344,7 @@ function selectCameraMode(mode){
  const infrared=mode==='infrared',label=infrared?'红外':'可见光';
  alarmCameraPopup.querySelectorAll('[data-mode]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.mode===mode)));
  const key=playbackCameraId.toLowerCase().replace('-','');
- const source=$('#scene').dataset[key+(infrared?'InfraredVideoSrc':'VisibleVideoSrc')]||(!infrared?$('#scene').dataset[key+'VideoSrc']||$('#scene').dataset.videoSrc:'');
+ const source=$('#scene').dataset[key+(infrared?'InfraredVideoSrc':'VisibleVideoSrc')]||(!infrared?$('#scene').dataset[key+'VideoSrc']||(allowSharedCameraSource?$('#scene').dataset.videoSrc:''):'');
  alarmCameraVideo.style.filter=infrared?'grayscale(1)':'';
  alarmCameraVideo.setAttribute('aria-label',playbackCameraId+' · '+label+'视频');
  playCameraSource(source);

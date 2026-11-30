@@ -64,6 +64,22 @@ const linkedStyle=document.createElement('style');linkedStyle.textContent=`
 #scene .hotspot.is-alarm-abnormal.is-alarm-selected{border:2px solid #ff526b;background:rgba(239,47,79,.2)}
 `;document.head.append(linkedStyle);
 const esc=v=>String(v??'未提供').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function alarmCamerasFor(alarm,saved){
+ const monitors=saved?.monitorRecords||[];
+ const object=monitors.find(m=>m.id===alarm.monitor);
+ const point=(saved?.points||[]).find(p=>p.id===alarm.point);
+ const candidates=[alarm.cameraId,alarm.deviceId,alarm.deviceCode,alarm.monitor,...(alarm.auxVideos||[]),...(object?.auxVideos||[]),...(point?.links||[])];
+ const cameras=new Map();
+ for(const id of candidates.filter(Boolean)){
+  const monitor=monitors.find(m=>m.id===id);
+  const code=[monitor?.deviceId,monitor?.deviceCode,monitor?.code,id].find(value=>/^(?:CAM|CCTV|OGI)-\d+$/i.test(value||''));
+  if(!code)continue;
+  const [prefix,number]=code.toUpperCase().split('-');
+  const cameraId=(prefix==='CAM'?'CCTV':prefix)+'-'+String(Number(number)).padStart(2,'0');
+  if(!cameras.has(cameraId))cameras.set(cameraId,{id:cameraId,name:monitor?.name||cameraId});
+ }
+ return [...cameras.values()];
+}
 function render(){
 let saved=null;try{saved=JSON.parse(localStorage.getItem('duolun-platform-v1'))}catch{}
 const rows=(Array.isArray(saved?.alarms)?saved.alarms:[]).filter(a=>!AlertRecordRules.isHistoricalAlarm(a));
@@ -73,17 +89,9 @@ const root=document.getElementById('alarms');
 const tasks=saved?.tasks||[];
 root.innerHTML=rows.map(a=>{
  const monitor=(saved?.monitorRecords||[]).find(m=>m.id===a.monitor);
- const point=(saved?.points||[]).find(p=>p.id===a.point);
- const identity=AlertRecordRules.alarmListIdentity(monitor,point,saved?.objectDictionaries);
- const info=AlertRecordRules.alarmFields(a,monitor,point);
- const fields=[
-  ['报警时间',a.time],['核查状态',AlertRecordRules.alarmVerificationState(a)],
-  ['报警巡查对象',identity.objectName],['报警档位',AlertRecordRules.alarmBand(a)],
-  ['监测项',info.metric],['报警值',info.reading],['触发阈值',info.threshold],
-  ['报警来源',a.source],['所属罐区',identity.tankArea],['所属部位',identity.partName],
-  ['巡检点名称',identity.pointName]
- ];
- const buttons=[{key:'detail',label:'核查佐证'}];
+ const fields=AlertRecordRules.business(a,saved?.monitorRecords||[],tasks).fields.filter(([label])=>!['报警名称','报警等级'].includes(label));
+ const videoCount=alarmCamerasFor(a,saved).length;
+ const buttons=[{key:'video',label:'视频联动 '+videoCount+'路',reason:videoCount?'':'未配置关联摄像头'},{key:'detail',label:'核查佐证'}];
  if(AlertRecordRules.hasRobotReviewBinding(a,monitor)){
   const progress=AlertRecordRules.robotReviewProgress(a,tasks);
   const reason=progress.phase==='idle'?AlertRecordRules.alarmActionReason(a,monitor,tasks):'';
@@ -100,6 +108,12 @@ root.onclick=event=>{
  selectAlarm(card.dataset.alarmId);
  const button=event.target.closest('[data-map-action]');
  if(!button||button.disabled)return;
+ if(button.dataset.mapAction==='video'){
+  const alarm=currentRows.find(a=>String(a.id)===card.dataset.alarmId);
+  const camera=alarm&&alarmCamerasFor(alarm,currentSaved)[0];
+  if(camera)showAlarmCameraLinkage(alarm,camera);
+  return;
+ }
  const query=new URLSearchParams({mapAlarm:card.dataset.alarmId,mapAlarmAction:button.dataset.mapAction});
  location.href='多伦智能巡检平台.html?'+query+'#alarms';
 };
