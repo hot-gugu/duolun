@@ -588,7 +588,7 @@ return{presetForm,presets,presetLevels,presetRules,editPreset,savePreset,syncPre
 <template v-if="tab==='预置点位'">
  <div style="display:flex;align-items:center;justify-content:space-between;margin:18px 0">
  <h3 class="section-title" style="margin:0">预置点位（{{presets.length}}）</h3>
- <n-button v-if="editing" secondary type="primary" @click="syncPresets">同步海康点位（模拟）</n-button></div>
+ <n-button v-if="editing" secondary type="primary" @click="syncPresets">同步预置点</n-button></div>
  <p style="color:#64748b;font-size:13px;line-height:1.7">按设备编号和点位编号匹配海康点位。再次同步时保留平台点位名称、阈值和报警等级。</p>
  <n-table :single-line="true" style="table-layout:fixed;width:100%;overflow-wrap:anywhere">
  <thead><tr><th style="width:98px">点位编号</th><th>平台点位名称</th><th style="width:180px">阈值 / 报警等级</th><th>最近同步时间</th><th v-if="editing" style="width:82px">操作</th></tr></thead>
